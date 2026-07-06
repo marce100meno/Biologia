@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapas Mentales - Biología 6to</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-pulse-slow {
+            animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        /* Lineas conectoras para el mapa mental */
+        .connector-line {
+            position: absolute;
+            background-color: #4f46e5;
+            z-index: 0;
+            opacity: 0.3;
+            transition: all 0.3s ease;
+        }
+
+        .node-card {
+            position: relative;
+            z-index: 10;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .node-card:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.4);
+        }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            backdrop-filter: blur(8px);
+            background-color: rgba(15, 23, 42, 0.8);
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-40 shadow-lg px-6 py-4">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2 bg-indigo-900/50 rounded-lg border border-indigo-500/30">
+                    <svg class="w-8 h-8 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-indigo-500">
+                        Mapas Mentales Biología
+                    </h1>
+                    <p class="text-xs text-slate-400">Salud y Prevención (Dr. David Mujica) • 6to Secundaria</p>
+                </div>
+            </div>
+            
+            <!-- Botones de Navegación -->
+            <div class="flex bg-slate-800/50 p-1 rounded-xl border border-slate-700">
+                <button id="btnMap1" class="px-4 py-2 rounded-lg text-sm font-bold transition-all bg-indigo-600 text-white shadow">
+                    🦠 1. Bacterias
+                </button>
+                <button id="btnMap2" class="px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-400 hover:text-white hover:bg-slate-700">
+                    🧬 2. Virus y VIH
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-8 flex flex-col items-center justify-center relative">
+        
+        <!-- Background Grid Decorativo -->
+        <div class="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:40px_40px] opacity-20 pointer-events-none"></div>
+
+        <!-- Título Dinámico de la Lámina -->
+        <div class="text-center mb-10 relative z-10 animate-fade-in">
+            <span id="mapBadge" class="inline-block px-4 py-1 rounded-full bg-teal-900/50 border border-teal-500/50 text-teal-300 text-xs font-black uppercase tracking-widest mb-3">Lámina 1</span>
+            <h2 id="mapTitle" class="text-3xl md:text-5xl font-black text-white uppercase tracking-tight drop-shadow-lg">Enfermedades Bacterianas</h2>
+            <p id="mapSubtitle" class="text-sm md:text-base text-slate-400 mt-3 max-w-2xl mx-auto">Vías de contagio, diagnósticos y perfiles clínicos de ITU, Tétanos y Salmonelosis.</p>
+        </div>
+
+        <!-- Renderizador del Mapa Mental -->
+        <div id="mindMapContainer" class="relative w-full max-w-5xl flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16 min-h-[500px] z-10">
+            <!-- El contenido dinámico se inyectará aquí -->
+        </div>
+
+    </main>
+
+    <!-- Modal para Detalles del Nodo -->
+    <div id="detailModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay opacity-0 transition-opacity duration-300">
+        <div class="bg-slate-900 border border-indigo-500/50 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col transform scale-95 transition-transform duration-300" id="modalContent">
+            
+            <div class="flex justify-between items-center p-5 border-b border-slate-800 bg-slate-900/80">
+                <div class="flex items-center gap-3">
+                    <span id="modalIcon" class="text-3xl p-2 bg-slate-800 rounded-lg"></span>
+                    <div>
+                        <span id="modalCategory" class="text-[10px] uppercase font-black tracking-widest text-indigo-400"></span>
+                        <h3 id="modalTitle" class="text-xl font-black text-white"></h3>
+                    </div>
+                </div>
+                <button id="closeModalBtn" class="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto custom-scrollbar flex-1 bg-slate-900/50">
+                <p id="modalSummary" class="text-sm italic text-slate-400 border-l-4 border-indigo-500 pl-3 mb-6"></p>
+                <div id="modalDetails" class="space-y-4">
+                    <!-- Los detalles se generan por JS -->
+                </div>
+                <div id="modalTipContainer" class="hidden mt-6 bg-amber-950/30 border border-amber-900/50 rounded-xl p-4 flex gap-3">
+                    <span class="text-2xl">💡</span>
+                    <div>
+                        <h4 class="text-[11px] font-black uppercase text-amber-500 tracking-wider">Nota Crítica Médica</h4>
+                        <p id="modalTip" class="text-sm text-amber-200/90 mt-1"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // === ICONOS SVG DECENTRALIZADOS ===
+        const svgBacterias = `
+            <svg viewBox="0 0 100 100" class="w-24 h-24 mx-auto drop-shadow-[0_0_15px_rgba(16,185,129,0.4)] animate-pulse-slow">
+                <rect x="25" y="15" width="50" height="70" rx="25" fill="#10B981" fill-opacity="0.2" stroke="#10B981" stroke-width="3" />
+                <path d="M50 85 C55 95, 45 105, 50 115" stroke="#059669" stroke-width="2" fill="none" />
+                <path d="M40 85 C35 95, 45 102, 40 112" stroke="#059669" stroke-width="2" fill="none" />
+                <path d="M40 30 Q50 25, 45 40 T55 50 T40 60 T50 70" stroke="#34D399" stroke-width="2" fill="none" />
+                <circle cx="35" cy="45" r="2" fill="#047857" />
+                <circle cx="65" cy="35" r="1.5" fill="#047857" />
+                <circle cx="60" cy="65" r="2" fill="#047857" />
+                <line x1="25" y1="30" x2="15" y2="28" stroke="#10B981" stroke-width="1.5" />
+                <line x1="25" y1="50" x2="15" y2="50" stroke="#10B981" stroke-width="1.5" />
+                <line x1="25" y1="70" x2="15" y2="72" stroke="#10B981" stroke-width="1.5" />
+                <line x1="75" y1="30" x2="85" y2="28" stroke="#10B981" stroke-width="1.5" />
+                <line x1="75" y1="50" x2="85" y2="50" stroke="#10B981" stroke-width="1.5" />
+                <line x1="75" y1="70" x2="85" y2="72" stroke="#10B981" stroke-width="1.5" />
+            </svg>`;
+
+        const svgVirus = `
+            <svg viewBox="0 0 100 100" class="w-24 h-24 mx-auto drop-shadow-[0_0_15px_rgba(236,72,153,0.4)]">
+                <circle cx="50" cy="50" r="35" fill="#EC4899" fill-opacity="0.15" stroke="#EC4899" stroke-width="3" />
+                ${[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map(angle => {
+                    const rad = (angle * Math.PI) / 180;
+                    const x1 = 50 + 35 * Math.cos(rad); const y1 = 50 + 35 * Math.sin(rad);
+                    const x2 = 50 + 45 * Math.cos(rad); const y2 = 50 + 45 * Math.sin(rad);
+                    return `<g><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#D946EF" stroke-width="2" />
+                            <path d="M ${x2 - 3} ${y2 - 3} A 4 4 0 1 1 ${x2 + 3} ${y2 + 3}" fill="#F43F5E" /></g>`;
+                }).join('')}
+                <polygon points="40,35 60,35 55,68 45,68" fill="#F472B6" fill-opacity="0.5" stroke="#DB2777" stroke-width="2" />
+                <path d="M47 43 Q50 48, 48 53 T51 62" stroke="#FFFFFF" stroke-width="2" fill="none" />
+                <circle cx="48" cy="48" r="2.5" fill="#FBBF24" />
+                <circle cx="51" cy="58" r="2.5" fill="#FBBF24" />
+            </svg>`;
+
+        // === BASE DE DATOS EXACTA DE LOS PDF ===
+        const mapasData = [
+            {
+                id: 0,
+                theme: "teal",
+                badge: "Lámina 1",
+                title: "Enfermedades por Bacterias",
+                subtitle: "ITU, Infecciones Cutáneas, Tétanos y Salmonelosis (Basado en Doc. Dr. Mujica)",
+                svg: svgBacterias,
+                nodes: [
+                    {
+                        title: "Infección de Vías Urinarias (ITU)",
+                        icon: "🩺",
+                        category: "Vías Urinarias",
+                        summary: "Presencia sintomática de bacterias patógenas en riñón, vejiga o próstata.",
+                        details: [
+                            "**Definición:** Microorganismos patógenos detectados con urocultivo positivo > $100,000\\text{ ufc/ml}$.",
+                            "**Etiología:** Principalmente **Escherichia coli** ($90\\%$) proveniente de flora rectal. También Proteus ($3-9\\%$) y Klebsiella ($2-8\\%$).",
+                            "**Vía Ascendente:** Mecanismo principal a través de la uretra. Mayor incidencia en mujeres por menor longitud uretral y cercanía al ano.",
+                            "**Vía Hematológica:** Bacteriemia por estafilococo que produce abscesos renales. Frecuente en inmunosuprimidos.",
+                            "**Diagnóstico Clínico:** Sedimento urinario con piuria (más de 5 leucocitos por campo o $>10\\text{ leuc/mm}^3$). Cinta reactiva positiva para nitritos o esterasa leucocitaria."
+                        ],
+                        tip: "La piuria estéril (leucocitos altos pero cultivo negativo) puede deberse a tuberculosis urinaria o nefritis intersticial."
+                    },
+                    {
+                        title: "Manejo y Cuadros Clínicos ITU",
+                        icon: "📋",
+                        category: "Clasificación",
+                        summary: "Tratamientos específicos según el nivel y tipo de la infección.",
+                        details: [
+                            "**Cistitis Aguda (no complicada):** En mujeres jóvenes, no requiere urocultivo. Tratamiento de 3 días con cotrimoxazol o ciprofloxacino.",
+                            "**ITU Recurrente:** Se debe casi siempre a *'reinfección'* (una bacteria nueva) y no a *'recaída'*. Si ocurren 3 o más en 1 año, se indica profilaxis.",
+                            "**Pielonefritis Aguda:** Infección alta grave (fiebre, dolor lumbar a puño-percusión). Siempre requiere urocultivo. Tratamiento: 10-14 días con ciprofloxacino oral.",
+                            "**Bacteriuria Asintomática (BA):** Cultivo positivo sin síntomas. **Regla de Oro:** NO TRATAR. Excepciones exclusivas: Mujeres embarazadas (tamizaje a las 16 semanas) o previa cirugía urológica."
+                        ],
+                        tip: "En hombres jóvenes la ITU es rara; si aparece, se asocia a infecciones de la próstata que actúan como reservorio prolongado."
+                    },
+                    {
+                        title: "Foliculitis y Forúnculo",
+                        icon: "🦠",
+                        category: "Dermatología",
+                        summary: "Infecciones del folículo piloso causadas por estafilococos.",
+                        details: [
+                            "**Agente Causal:** Ambos causados por *Staphylococcus aureus* (transmisión por contacto directo o fómites).",
+                            "**Foliculitis:** Inflamación superficial (epidermis) de uno o más folículos. Se trata con antisépticos o mupirocina tópica.",
+                            "**Forúnculo:** Infección aguda y profunda que afecta el folículo y tejido subcutáneo (dermis/hipodermis). Evoluciona a pústula.",
+                            "**Manejo del Forúnculo:** Calor local (compresas) para acelerar el drenaje espontáneo (menor a 2 semanas). Drenaje quirúrgico si es profundo."
+                        ],
+                        tip: "La obesidad, mala higiene y la diabetes son los principales factores de riesgo para desarrollar forúnculos recurrentes."
+                    },
+                    {
+                        title: "El Tétanos",
+                        icon: "⚠️",
+                        category: "Neurología",
+                        summary: "Enfermedad nerviosa severa generada por la neurotoxina de Clostridium tetani.",
+                        details: [
+                            "**Agente:** *Clostridium tetani*, bacteria anaeróbica presente en el suelo, heces y metales oxidados.",
+                            "**Transmisión:** Contaminación ambiental de heridas necróticas o punzantes. **Nunca se transmite de persona a persona.**",
+                            "**Sintomatología:** La neurotoxina (tetanoespasmina) causa espasmos violentos. Inicia con **Trismus** (mandíbula bloqueada). Evoluciona a **Opistótonos** (arqueamiento dorsal) o **Emprostótonos**.",
+                            "**Tratamiento:** Limpieza quirúrgica profunda (el oxígeno destruye la bacteria anaerobia). Uso de vacuna e inmunoglobulinas humanas para toxinas libres."
+                        ],
+                        tip: "Haber padecido tétanos no deja inmunidad, la vacunación es absolutamente imprescindible."
+                    },
+                    {
+                        title: "Salmonelosis",
+                        icon: "🤢",
+                        category: "Gastroenterología",
+                        summary: "Gastroenteritis aguda mediada por el género Salmonella.",
+                        details: [
+                            "**Transmisión:** Vía fecal-oral. Ingesta de alimentos/agua (carnes, aves, huevos crudos, lácteos no pasteurizados) o contacto con reptiles/aves.",
+                            "**Clínica:** Incuba en 1 a 3 días. Presenta diarrea severa, fiebre alta, cefalea, dolor abdominal cólico y vómitos.",
+                            "**Manejo:** El cuadro suele ser autolimitado (pasa solo). La prioridad es la hidratación y los electrolitos. Antibióticos solo para casos graves o inmunosuprimidos."
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 1,
+                theme: "pink",
+                badge: "Lámina 2",
+                title: "Enfermedades Virales y VIH-SIDA",
+                subtitle: "Rinitis, Faringitis, y Patogénesis, Profilaxis y Transmisión del VIH",
+                svg: svgVirus,
+                nodes: [
+                    {
+                        title: "Rinitis y Sinusitis Viral",
+                        icon: "🤧",
+                        category: "Respiratorio",
+                        summary: "Inflamación aguda de fosas nasales, principal causa del resfriado.",
+                        details: [
+                            "**Etiología:** Principalmente por *Rinovirus*, *Coronavirus*, *Adenovirus* o *VSR*.",
+                            "**Transmisión:** A través de las **gotas de Flügge** (saliva al toser/hablar) o manos/fómites contaminados.",
+                            "**Sintomatología:** Rinorrea (secreción), estornudos, prurito (picazón nasal) y congestión.",
+                            "**Pronóstico:** Cuadro autolimitado. Si el moco se acumula, puede inflamar los senos paranasales generando *Sinusitis*."
+                        ]
+                    },
+                    {
+                        title: "Faringitis: Viral vs Bacteriana",
+                        icon: "🗣️",
+                        category: "Infectología",
+                        summary: "Diferenciación etiológica para evitar el mal uso de antibióticos.",
+                        details: [
+                            "**Estadística Clave:** La faringitis es **Viral en el $70-80\\%$** de los casos, y **Bacteriana solo en un $20-30\\%$** (Streptococcus pyogenes).",
+                            "**Diferencia Clínica:** Se sospecha bacteria si hay exudado amigdalino (placas blancas), ganglios dolorosos y **ausencia de tos**.",
+                            "**Complicaciones del Streptococo:** Fiebre reumática y glomerulonefritis (no supurativas).",
+                            "**Diagnóstico:** El examen visual no basta. Se requiere el Test Rápido de Antígenos (RADT) o el Cultivo (Hisopado de fauces, tarda 24-48h, altísima sensibilidad)."
+                        ],
+                        tip: "La tos, ronquera (disfonía) y congestión nasal son síntomas que apuntan fuertemente a una infección viral, no bacteriana."
+                    },
+                    {
+                        title: "Fases del VIH y Linfocitos CD4",
+                        icon: "📉",
+                        category: "Inmunología",
+                        summary: "Evolución de la destrucción del sistema inmunitario por el retrovirus.",
+                        details: [
+                            "**Objetivo Viral:** El VIH destruye los **Linfocitos T CD4** (los coordinadores de la defensa). Valor normal: $500-1600\\text{ cél/mm}^3$.",
+                            "**Fase 1 (Aguda):** 2-10 semanas. Nivel de contagio altísimo. Síntomas tipo gripe temporal.",
+                            "**Fase 2 (Latencia / Crónica):** Dura de 10 a 12 años. Asintomático. El virus sigue destruyendo defensas silenciosamente.",
+                            "**Fase 3 (SIDA):** Sistema inmune colapsado. Se diagnostica **exclusivamente cuando CD4 < $200/\\text{mm}^3$** o aparecen infecciones oportunistas (tumores, tuberculosis extrapulmonar)."
+                        ],
+                        tip: "La Carga Viral mide las copias de ARN del virus en sangre. El objetivo médico es dejarla 'indetectable' ($<20-50\\text{ copias/ml}$)."
+                    },
+                    {
+                        title: "VIH: Transmisión y Diagnóstico",
+                        icon: "🩸",
+                        category: "Epidemiología",
+                        summary: "Vías de riesgo reales vs Mitos sociales, y el periodo de ventana.",
+                        details: [
+                            "**Fluidos Infectantes (Riesgo Alto):** Sangre, semen, secreciones vaginales y leche materna.",
+                            "**Vías Directas:** Sexual (sin preservativo), Sanguínea (agujas, tatuajes), Vertical (Embarazo, parto, lactancia - Riesgo 1 de 5 sin tratamiento).",
+                            "**FALSOS MITOS (Cero Riesgo):** El virus **NO** se transmite por saliva, lágrimas, sudor, picaduras de mosquitos, abrazos, ni baños públicos.",
+                            "**Diagnóstico y Periodo Ventana:** Las pruebas (ELISA) buscan anticuerpos. Tardan de **2 a 4 semanas** (periodo ventana) en dar positivo tras el contagio; antes pueden dar un 'falso negativo'. Se repite a los 3 meses."
+                        ]
+                    },
+                    {
+                        title: "VIH: Tratamiento TAR y Profilaxis",
+                        icon: "💊",
+                        category: "Manejo Integral",
+                        summary: "Protocolos de emergencia (PEP) y manejo crónico de la infección.",
+                        details: [
+                            "**PEP (Profilaxis Post-exposición):** Fármacos de emergencia tras pinchazo/riesgo. Debe iniciar antes de **72 horas** y tomarse estrictamente durante **4 semanas**.",
+                            "**PrEP:** Tratamiento diario preventivo para personas sin VIH con alta exposición repetida.",
+                            "**Tratamiento Antirretroviral (TAR):** 'Triple terapia' crónica. La adherencia perfecta es vital; de lo contrario el virus muta y se hace resistente.",
+                            "**TasP (Indetectable = Intransmisible):** Personas con carga viral indetectable de forma sostenida NO transmiten el virus sexualmente.",
+                            "**Estilo de Vida y Vacunas:** Evitar tabaco/alcohol. **Las vacunas de virus vivos (varicela, fiebre amarilla) están contraindicadas si los CD4 son $<200$**."
+                        ],
+                        tip: "Los medicamentos antirretrovirales no curan el VIH, pero permiten una esperanza de vida idéntica a la de una persona sana."
+                    }
+                ]
+            }
+        ];
+
+        let activeMapIndex = 0;
+
+        // ELEMENTOS DEL DOM
+        const btnMap1 = document.getElementById('btnMap1');
+        const btnMap2 = document.getElementById('btnMap2');
+        const mapBadge = document.getElementById('mapBadge');
+        const mapTitle = document.getElementById('mapTitle');
+        const mapSubtitle = document.getElementById('mapSubtitle');
+        const mindMapContainer = document.getElementById('mindMapContainer');
+        
+        const modal = document.getElementById('detailModal');
+        const modalContent = document.getElementById('modalContent');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const mIcon = document.getElementById('modalIcon');
+        const mCategory = document.getElementById('modalCategory');
+        const mTitle = document.getElementById('modalTitle');
+        const mSummary = document.getElementById('modalSummary');
+        const mDetails = document.getElementById('modalDetails');
+        const mTipContainer = document.getElementById('modalTipContainer');
+        const mTip = document.getElementById('modalTip');
+
+        function formatText(text) {
+            // Reemplaza **texto** por <strong> y $math$ por estilo mono
+            let formatted = text.replace(/\*\*(.*?)\*\*/g, '<strong class="text-white">$1</strong>');
+            formatted = formatted.replace(/\$(.*?)\$/g, '<span class="font-mono text-emerald-400 bg-emerald-950/40 px-1 rounded border border-emerald-800">$1</span>');
+            return formatted;
+        }
+
+        function renderMap() {
+            const data = mapasData[activeMapIndex];
+            
+            // Actualizar botones UI
+            if(activeMapIndex === 0) {
+                btnMap1.className = "px-4 py-2 rounded-lg text-sm font-bold transition-all bg-teal-600 text-white shadow ring-2 ring-teal-400/50";
+                btnMap2.className = "px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-400 hover:text-white hover:bg-slate-700 bg-slate-800/50";
+                mapBadge.className = "inline-block px-4 py-1 rounded-full bg-teal-950 border border-teal-500 text-teal-400 text-[10px] font-black uppercase tracking-widest mb-3 shadow-[0_0_15px_rgba(20,184,166,0.3)]";
+            } else {
+                btnMap2.className = "px-4 py-2 rounded-lg text-sm font-bold transition-all bg-pink-600 text-white shadow ring-2 ring-pink-400/50";
+                btnMap1.className = "px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-400 hover:text-white hover:bg-slate-700 bg-slate-800/50";
+                mapBadge.className = "inline-block px-4 py-1 rounded-full bg-pink-950 border border-pink-500 text-pink-400 text-[10px] font-black uppercase tracking-widest mb-3 shadow-[0_0_15px_rgba(236,72,153,0.3)]";
+            }
+
+            // Textos
+            mapBadge.innerText = data.badge;
+            mapTitle.innerText = data.title;
+            mapSubtitle.innerText = data.subtitle;
+
+            // Construir Nodos del Mapa Mental
+            mindMapContainer.innerHTML = '';
+            
+            // NODO CENTRAL
+            const centralNode = document.createElement('div');
+            centralNode.className = `relative z-20 bg-slate-900 border-2 rounded-3xl p-6 text-center w-56 flex flex-col items-center justify-center shadow-2xl transition-transform ${activeMapIndex === 0 ? 'border-teal-500 shadow-teal-500/20' : 'border-pink-500 shadow-pink-500/20'}`;
+            centralNode.innerHTML = `
+                <div class="mb-4">${data.svg}</div>
+                <span class="text-[10px] uppercase font-black tracking-widest ${activeMapIndex === 0 ? 'text-teal-400' : 'text-pink-400'}">Núcleo</span>
+                <h3 class="text-base font-black text-white mt-1 leading-tight">${data.title}</h3>
+            `;
+            
+            // CONTENEDOR DE RAMAS
+            const branchesContainer = document.createElement('div');
+            branchesContainer.className = "flex flex-col gap-4 w-full md:w-[450px] relative z-20";
+
+            data.nodes.forEach((node, index) => {
+                const btn = document.createElement('button');
+                const colorHover = activeMapIndex === 0 ? 'hover:border-teal-400 hover:shadow-[0_0_20px_rgba(45,212,191,0.2)]' : 'hover:border-pink-400 hover:shadow-[0_0_20px_rgba(244,114,182,0.2)]';
+                const colorAccent = activeMapIndex === 0 ? 'bg-teal-500' : 'bg-pink-500';
+
+                btn.className = `node-card text-left bg-slate-900/90 border border-slate-700 p-4 rounded-xl flex items-center gap-4 w-full backdrop-blur transition-all ${colorHover} group overflow-hidden relative`;
+                btn.onclick = () => openModal(node);
+                
+                btn.innerHTML = `
+                    <div class="absolute left-0 top-0 w-1.5 h-full ${colorAccent} opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <div class="text-3xl p-2 bg-slate-950 rounded-lg border border-slate-800 shadow-inner group-hover:scale-110 transition-transform">${node.icon}</div>
+                    <div class="flex-1">
+                        <span class="text-[9px] uppercase font-bold text-slate-500 tracking-widest">${node.category}</span>
+                        <h4 class="text-sm font-black text-white group-hover:text-slate-200">${node.title}</h4>
+                        <p class="text-xs text-slate-400 truncate mt-1 w-full max-w-[250px]">${node.summary}</p>
+                    </div>
+                    <div class="text-slate-600 group-hover:text-white transition-colors">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </div>
+                `;
+                branchesContainer.appendChild(btn);
+            });
+
+            // Ensamblar
+            mindMapContainer.appendChild(centralNode);
+            mindMapContainer.appendChild(branchesContainer);
+        }
+
+        function openModal(nodeData) {
+            mIcon.innerText = nodeData.icon;
+            mCategory.innerText = nodeData.category;
+            mTitle.innerText = nodeData.title;
+            mSummary.innerText = nodeData.summary;
+            
+            // Generar detalles
+            mDetails.innerHTML = '';
+            nodeData.details.forEach(det => {
+                const div = document.createElement('div');
+                div.className = "flex gap-3 text-sm text-slate-300 bg-slate-800/30 p-3 rounded-lg border border-slate-700/50 leading-relaxed";
+                div.innerHTML = `<span class="text-indigo-400 font-black mt-0.5">▶</span> <p>${formatText(det)}</p>`;
+                mDetails.appendChild(div);
+            });
+
+            // Tip médico
+            if (nodeData.tip) {
+                mTipContainer.classList.remove('hidden');
+                mTip.innerText = nodeData.tip;
+            } else {
+                mTipContainer.classList.add('hidden');
+            }
+
+            // Mostrar modal con animación
+            modal.classList.remove('hidden');
+            // Timeout para permitir que el display:block se aplique antes de la opacidad
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+                modalContent.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            modal.classList.add('opacity-0');
+            modalContent.classList.remove('scale-100');
+            modalContent.classList.add('scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300); // duración de la transición
+        }
+
+        // EVENT LISTENERS
+        btnMap1.addEventListener('click', () => { activeMapIndex = 0; renderMap(); });
+        btnMap2.addEventListener('click', () => { activeMapIndex = 1; renderMap(); });
+        closeModalBtn.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+            if(e.target === modal) closeModal();
+        });
+
+        // INICIALIZACIÓN
+        renderMap();
+
+    </script>
+</body>
+</html>
